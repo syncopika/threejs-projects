@@ -36,16 +36,11 @@ scene.background = new THREE.Color(0xeeeeee);
 scene.add(camera);
 
 const spotLight = new THREE.SpotLight(0xffffff);
-spotLight.position.set(0, 30, 0);
+spotLight.position.set(-5, 16, 0);
 spotLight.castShadow = true;
 spotLight.shadow.mapSize.width = 1024;
 spotLight.shadow.mapSize.height = 1024;
 scene.add(spotLight);
-
-//const pointLight = new THREE.PointLight(0xffffff, 1, 0);
-//pointLight.position.set(2, 10, 2);
-//pointLight.castShadow = true;
-//scene.add(pointLight);
 
 const hemiLight = new THREE.HemisphereLight(0x222222);
 hemiLight.position.set(0, 0, 0);
@@ -62,13 +57,13 @@ scene.add(plane);
 
 // bass drum
 const sphereGeometry = new THREE.SphereGeometry(0.9, 32, 16);
-const sphereMaterial = new THREE.MeshPhongMaterial();
+const sphereMaterial = new THREE.MeshPhongMaterial({color: '#cccccc'});
 const sphere = new THREE.Mesh(sphereGeometry, sphereMaterial);
 sphere.receiveShadow = true;
 sphere.castShadow = true;
 sphere.position.x = -1;
 sphere.position.y = 4;
-sphere.position.z = 1;
+sphere.position.z = 0;
 scene.add(sphere);
 
 // snare drum
@@ -79,7 +74,7 @@ sphere2.receiveShadow = true;
 sphere2.castShadow = true;
 sphere2.position.x = 1;
 sphere2.position.y = 4;
-sphere2.position.z = 1.8;
+sphere2.position.z = 0.8;
 scene.add(sphere2);
 
 let isPlaying = false;
@@ -106,13 +101,37 @@ const snareDrumNotes = drums.notes.filter(n => n.midi === 40);
 const bassDrum = getNoteDurations(bassDrumNotes);
 const snareDrum = getNoteDurations(snareDrumNotes);
 
-console.log(bassDrum);
+//console.log(bassDrum);
 
 let currBassDrumNoteIdx = 0;
 let currSnareDrumNoteIdx = 0;
 
 let startTime = null;
 let elapsedTime = null;
+
+// set up web audio stuff
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+let audioSource;
+let audioFileUrl;
+
+// load demo audio
+audioFileUrl = '../models/080415pianobgm3popver-edit-steinway.ogg';
+loadAudioFile(audioFileUrl);
+
+function loadAudioFile(url){
+  audioSource = audioCtx.createBufferSource();
+  const req = new XMLHttpRequest();
+  req.open('GET', url, true);
+  req.responseType = 'arraybuffer';
+  req.onload = function(){
+    audioCtx.decodeAudioData(req.response, (buffer) => {
+      if (!audioSource.buffer) audioSource.buffer = buffer;
+      audioSource.connect(audioCtx.destination);
+    });
+  };
+  req.send();
+}
 
 function getModel(modelFilePath){
   return new Promise((resolve) => {
@@ -151,7 +170,7 @@ function getNoteDurations(notes){
     const start = calculateDurationForTicks(ppq, bpm, n.ticks);
     const duration = calculateDurationForTicks(ppq, bpm, n.durationTicks);
     return {
-      // we just care about the midi note (so we know which drum to affect), 
+      // we care about the midi note (so we know which drum to affect), 
       // duration in ms, 
       // when it should start relative to whenever the instrument should start playing
       // and when it should end relative tp whenever the instrument should start playing
@@ -164,9 +183,9 @@ function getNoteDurations(notes){
 }
 
 function update(){
-  // move stuff around, etc.
   if(isPlaying && bassDrum && snareDrum){
-    const delta = clock.getDelta() * 1000; // in milliseconds
+    const clockDelta = clock.getDelta();
+    const delta = clockDelta * 1000; // in milliseconds
     elapsedTime += delta;
     
     const currBassDrumNote = bassDrum[currBassDrumNoteIdx];
@@ -175,11 +194,13 @@ function update(){
     if(currBassDrumNote){
       if(startTime + elapsedTime >= startTime + currBassDrumNote.end){
         // if done playing current note, move on to next one
-        // TODO: can we lerp the position
         sphere.position.y = 4;
         currBassDrumNoteIdx++;
       }else{
-        sphere.position.y = 8;
+        sphere.position.lerp(
+          new THREE.Vector3(sphere.position.x, 10, sphere.position.z), 
+          clockDelta //(startTime + elapsedTime) / (startTime + currBassDrumNote.end)
+        );
       }
     }
     
@@ -188,7 +209,10 @@ function update(){
         sphere2.position.y = 4;
         currSnareDrumNoteIdx++;
       }else{
-        sphere2.position.y = 8;
+        sphere2.position.lerp(
+          new THREE.Vector3(sphere2.position.x, 10, sphere2.position.z), 
+          clockDelta //(startTime + elapsedTime) / (startTime + currSnareDrumNote.end)
+        );
       }
     }
     
@@ -212,6 +236,7 @@ document.addEventListener('keydown', keydown);
 document.getElementById('start').addEventListener('click', async () => {
   if(!isPlaying){
     isPlaying = true;
+    if(audioSource) setTimeout(() => audioSource.start(), 500); // super hacky and unreliable but somewhat useful for testing/checking things. remove when things are in a better state.
     clock.start();
     startTime = Date.now();
     elapsedTime = 0;
@@ -227,6 +252,11 @@ document.getElementById('stop').addEventListener('click', () => {
   clock.stop();
   sphere.position.y = 4;
   sphere2.position.y = 4;
+  if(audioSource){
+    audioSource.stop();
+    // reload since we can't restart buffer source
+    loadAudioFile(audioFileUrl);
+  }
 });
 
 function animate(){
