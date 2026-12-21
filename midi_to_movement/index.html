@@ -1,0 +1,40 @@
+<!doctype html>
+<html>
+  <head>
+    <title> MIDI-to-movement idea with @tonejs/midi </title>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r120/three.min.js" integrity="sha512-kgjZw3xjgSUDy9lTU085y+UCVPz3lhxAtdOVkcO4O2dKl2VSBcNsQ9uMg/sXIM4SoOmCiYfyFO/n1/3GSXZtSg==" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tonejs/midi@2.0.28/build/Midi.min.js"></script>
+    <script src="../libs/utils.js"></script>
+    <script src="../libs/TrackballControls.js"></script>
+    <script src="../libs/GLTFLoader.js"></script>
+
+    <style>
+      body {
+        text-align: center;
+        font-family: monospace;
+      }
+      
+      #container{
+        width: 1200px;
+        height: 800px;
+        text-align: center;
+        margin: 0 auto;
+      }
+    </style>
+  </head>
+
+  <body>
+    <h3> mapping MIDI data to movement with <a href='https://github.com/Tonejs/Midi/' target='_blank'>@tonejs/midi</a> </h3>
+
+    <div id='container'>
+    </div>
+    
+    <p></p>
+    <button id='start'> start </button>
+    <button id='stop'> stop </button>
+  </body>
+
+  <script type="module" src="index.js">
+  </script>
+</html>
