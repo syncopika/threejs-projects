@@ -21,6 +21,10 @@
         text-align: center;
         margin: 0 auto;
       }
+      
+      #buttons {
+        margin-top: 12px;
+      }
     </style>
   </head>
 
@@ -30,9 +34,18 @@
     <div id='container'>
     </div>
     
-    <p></p>
-    <button id='start'> start </button>
-    <button id='stop'> stop </button>
+    <div>
+      <label for='toggleDrumSounds'>toggle drum sounds (must stop and start to take effect): <input id='toggleDrumSounds' type='checkbox' checked /></label>
+    </div>
+    
+    <div>
+      <label for='toggleMusic'>toggle music: <input id='toggleMusic' type='checkbox' checked /></label>
+    </div>
+    
+    <div id='buttons'>
+      <button id='start'> start </button>
+      <button id='stop'> stop </button>
+    </div>
   </body>
 
   <script type="module" src="index.js">

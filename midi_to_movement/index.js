@@ -103,6 +103,8 @@ let startTime = null;
 
 // set up web audio stuff
 const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+const bufferSourceGainNode = audioCtx.createGain();
+bufferSourceGainNode.connect(audioCtx.destination);
 
 let audioSource;
 let audioFileUrl;
@@ -118,7 +120,7 @@ function loadAudioFile(url){
   req.onload = function(){
     audioCtx.decodeAudioData(req.response, (buffer) => {
       if (!audioSource.buffer) audioSource.buffer = buffer;
-      audioSource.connect(audioCtx.destination);
+      audioSource.connect(bufferSourceGainNode);
     });
   };
   req.send();
@@ -285,18 +287,19 @@ document.addEventListener('keydown', keydown);
 // probably since the audio file itself is fairly old now and maybe there was something different about compared to the source file I used to generate the MIDI -__-)
 // but this is a cool feature also!
 let debugNotes = [];
-function scheduleDebugNote(noteStartMs, freq) {
+function scheduleDebugNote(startTime, noteStartMs, freq) {
   const playTime = startTime + (noteStartMs / 1000);
 
   const osc = audioCtx.createOscillator();
   const gain = audioCtx.createGain();
 
-  osc.type = 'triangle';
+  osc.type = 'sine';
   osc.frequency.setValueAtTime(freq, playTime);
   
   // drop the pitch quickly for a punchy blip/thump
   osc.frequency.exponentialRampToValueAtTime(50, playTime + 0.06);
 
+  // have gain fadeout to prevent clicks in the sound
   gain.gain.setValueAtTime(0.3, playTime);
   gain.gain.exponentialRampToValueAtTime(0.001, playTime + 0.08);
 
@@ -306,7 +309,7 @@ function scheduleDebugNote(noteStartMs, freq) {
   osc.start(playTime);
   osc.stop(playTime + 0.08);
   
-  return gain;
+  return {osc, gain};
 }
 
 document.getElementById('start').addEventListener('click', async () => {
@@ -314,39 +317,64 @@ document.getElementById('start').addEventListener('click', async () => {
     if(audioCtx.state === 'suspended'){
       await audioCtx.resume();
     }
+    
     startTime = audioCtx.currentTime + 0.05; // schedule playback slightly in the future to maximize sync with animation
     
-    bassDrum.forEach(n => debugNotes.push(scheduleDebugNote(n.start, 120))); // low thump for kick
-    snareDrum.forEach(n => debugNotes.push(scheduleDebugNote(n.start, 440))); // higher blip for snare
+    if(document.getElementById('toggleDrumSounds').checked){
+      bassDrum.forEach(n => debugNotes.push(scheduleDebugNote(startTime, n.start, 120))); // low thump for kick
+      snareDrum.forEach(n => debugNotes.push(scheduleDebugNote(startTime, n.start, 440))); // higher-pitched blip for snare
+    }
 
     if(audioSource){
       audioSource.start(startTime);
     }
+    
     isPlaying = true;
   }
 });
 
 document.getElementById('stop').addEventListener('click', () => {
+  // reset stuff
   sphere.position.y = 4;
   sphere2.position.y = 4;
+  
   if(bassDrumMesh){
     setMorphAction(bassDrumMesh, 'pedal', 0);
   }
+  
   if(snareDrumMesh){
     setMorphAction(snareDrumMesh, 'hit', 0);
   }
+  
   if(isPlaying && audioSource){
     audioSource.stop();
     // reload since we can't restart buffer source
     loadAudioFile(audioFileUrl);
   }
+  
   isPlaying = false;
-  debugNotes.forEach(node => node.disconnect());
+  
+  debugNotes.forEach(nodes => {
+    const {osc, gain} = nodes;
+    osc.stop();
+    gain.disconnect();
+  });
+  
   debugNotes = [];
 });
 
+document.getElementById('toggleMusic').addEventListener('change', (evt) => {
+  const enabled = evt.target.checked;
+  
+  if(enabled){
+    bufferSourceGainNode.gain.value = 1;
+  }else{
+    bufferSourceGainNode.gain.value = 0;
+  }
+});
+
 // load demo audio
-audioFileUrl = '../models/080415pianobgm3popver-edit.ogg'; //'../models/080415pianobgm3popver-edit-steinway.ogg';
+audioFileUrl = '../models/080415pianobgm3popver.ogg'; // don't use '../models/080415pianobgm3popver-edit-steinway.ogg' - it's actually slightly different lol
 loadAudioFile(audioFileUrl);
 
 // get models
