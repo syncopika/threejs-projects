@@ -108,7 +108,7 @@ const bufferSourceGainNode = audioCtx.createGain();
 bufferSourceGainNode.connect(audioCtx.destination); // this gain node controls the music
 
 // this is the main gain node that all the gain nodes of the drum notes will feed into.
-// having one single gain node here (whose values should only ever be 0 or 1) will allow us to toggle
+// having one single gain node here (whose value should only ever be 0 or 1) will allow us to toggle
 // the drum sounds on/off. we can't use the gain nodes of each of notes 
 // of the drum sounds because they're scheduled via setValueAtTime.
 const drumGainNode = audioCtx.createGain();
