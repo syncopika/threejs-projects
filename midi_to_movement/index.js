@@ -53,7 +53,7 @@ plane.receiveShadow = true;
 plane.castShadow = true;
 scene.add(plane);
 
-// bass drum
+// sphere representing bass drum
 const sphereGeometry = new THREE.SphereGeometry(0.9, 32, 16);
 const sphereMaterial = new THREE.MeshPhongMaterial({color: '#cccccc'});
 const sphere = new THREE.Mesh(sphereGeometry, sphereMaterial);
@@ -64,7 +64,7 @@ sphere.position.y = 4;
 sphere.position.z = -5;
 scene.add(sphere);
 
-// snare drum
+// sphere representing snare drum
 const sphereGeometry2 = new THREE.SphereGeometry(0.4, 32, 16);
 const sphereMaterial2 = new THREE.MeshPhongMaterial({color: '#00f101'});
 const sphere2 = new THREE.Mesh(sphereGeometry2, sphereMaterial2);
@@ -103,8 +103,16 @@ let startTime = null;
 
 // set up web audio stuff
 const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
 const bufferSourceGainNode = audioCtx.createGain();
-bufferSourceGainNode.connect(audioCtx.destination);
+bufferSourceGainNode.connect(audioCtx.destination); // this gain node controls the music
+
+// this is the main gain node that all the gain nodes of the drum notes will feed into.
+// having one single gain node here (whose values should only ever be 0 or 1) will allow us to toggle
+// the drum sounds on/off. we can't use the gain nodes of each of notes 
+// of the drum sounds because they're scheduled via setValueAtTime.
+const drumGainNode = audioCtx.createGain();
+drumGainNode.connect(audioCtx.destination);
 
 let audioSource;
 let audioFileUrl;
@@ -270,14 +278,10 @@ function update(){
 }
 
 function keydown(evt){
-  if(evt.keyCode === 32){
-    // spacebar
-  }else if(evt.keyCode === 49){
-    //1 key
-  }else if(evt.keyCode === 50){
-    //2 key
-  }else if(evt.keyCode === 82){
-    // r key
+  if(evt.keyCode === 65){
+    // a
+  }else if(evt.keyCode === 68){
+    // d
   }
 }
 document.addEventListener('keydown', keydown);
@@ -304,7 +308,7 @@ function scheduleDebugNote(startTime, noteStartMs, freq) {
   gain.gain.exponentialRampToValueAtTime(0.001, playTime + 0.08);
 
   osc.connect(gain);
-  gain.connect(audioCtx.destination);
+  gain.connect(drumGainNode);
 
   osc.start(playTime);
   osc.stop(playTime + 0.08);
@@ -320,10 +324,8 @@ document.getElementById('start').addEventListener('click', async () => {
     
     startTime = audioCtx.currentTime + 0.05; // schedule playback slightly in the future to maximize sync with animation
     
-    if(document.getElementById('toggleDrumSounds').checked){
-      bassDrum.forEach(n => debugNotes.push(scheduleDebugNote(startTime, n.start, 120))); // low thump for kick
-      snareDrum.forEach(n => debugNotes.push(scheduleDebugNote(startTime, n.start, 440))); // higher-pitched blip for snare
-    }
+    bassDrum.forEach(n => debugNotes.push(scheduleDebugNote(startTime, n.start, 120))); // low thump for kick
+    snareDrum.forEach(n => debugNotes.push(scheduleDebugNote(startTime, n.start, 440))); // higher-pitched blip for snare
 
     if(audioSource){
       audioSource.start(startTime);
@@ -370,6 +372,16 @@ document.getElementById('toggleMusic').addEventListener('change', (evt) => {
     bufferSourceGainNode.gain.value = 1;
   }else{
     bufferSourceGainNode.gain.value = 0;
+  }
+});
+
+document.getElementById('toggleDrumSounds').addEventListener('change', (evt) => {
+  const enabled = evt.target.checked;
+  
+  if(enabled){
+    drumGainNode.gain.value = 1;
+  }else{
+    drumGainNode.gain.value = 0;
   }
 });
 
