@@ -16,6 +16,7 @@ many thanks to
 - Ronen Ness for partykals.js
 - Jerome Etienne for threex.keyboardstate.js
 - jbouny et al. for the water shader
+- contributors to @tonejs/midi
 - all the people who posted questions of StackOverflow + elsewhere and the authors of various blog posts that I referred to to make these things
     
 ## notes:
