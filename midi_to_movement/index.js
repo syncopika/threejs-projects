@@ -12,7 +12,7 @@ camera.rotateX(-Math.PI / 8);
 //const keyboard = new THREEx.KeyboardState();
 //const raycaster = new THREE.Raycaster();
 //const mouse = new THREE.Vector2();
-const clock = new THREE.Clock();
+//const clock = new THREE.Clock();
 
 const loadingManager = new THREE.LoadingManager();
 setupLoadingManager(loadingManager);
@@ -36,10 +36,8 @@ scene.background = new THREE.Color(0xeeeeee);
 scene.add(camera);
 
 const spotLight = new THREE.SpotLight(0xffffff);
-spotLight.position.set(0, 26, 15);
+spotLight.position.set(0, 25, 20);
 spotLight.castShadow = true;
-spotLight.shadow.mapSize.width = 1024;
-spotLight.shadow.mapSize.height = 1024;
 scene.add(spotLight);
 
 const hemiLight = new THREE.HemisphereLight(0x111111);
@@ -61,7 +59,7 @@ const sphereMaterial = new THREE.MeshPhongMaterial({color: '#cccccc'});
 const sphere = new THREE.Mesh(sphereGeometry, sphereMaterial);
 sphere.receiveShadow = true;
 sphere.castShadow = true;
-sphere.position.x = -1;
+sphere.position.x = -1.3;
 sphere.position.y = 4;
 sphere.position.z = -5;
 scene.add(sphere);
@@ -72,7 +70,7 @@ const sphereMaterial2 = new THREE.MeshPhongMaterial({color: '#00f101'});
 const sphere2 = new THREE.Mesh(sphereGeometry2, sphereMaterial2);
 sphere2.receiveShadow = true;
 sphere2.castShadow = true;
-sphere2.position.x = 1;
+sphere2.position.x = 1.3;
 sphere2.position.y = 4;
 sphere2.position.z = -5.8;
 scene.add(sphere2);
@@ -84,7 +82,7 @@ console.log(midi);
 
 // need to take into account tempo!
 // tonejs MIDI uses ticks, which is tempo-agnostic of course and only gives us relative spacing/duration of notes
-const bpm = 108; // beats per minute
+const bpm = midi.header.tempos[0].bpm; // beats per minute - should be 108 for this demo
 const ppq = midi.header.ppq; // length of a quarter note
 
 // we're only interested in the drums for this demo :)
@@ -104,7 +102,6 @@ const snareDrum = getNoteDurations(snareDrumNotes);
 let startTime = null;
 
 // set up web audio stuff
-// TODO: evaluate any audio latency? the audio seems to get out of alignment with the animations after a few seconds :/
 const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
 
 let audioSource;
@@ -112,10 +109,6 @@ let audioFileUrl;
 
 let bassDrumMesh = null;
 let snareDrumMesh = null;
-
-// load demo audio
-audioFileUrl = '../models/080415pianobgm3popver-edit-steinway.ogg';
-loadAudioFile(audioFileUrl);
 
 function loadAudioFile(url){
   audioSource = audioCtx.createBufferSource();
@@ -222,8 +215,8 @@ function update(){
     for(let i = 0; i < bassDrum.length; i++){
       // we're looping through all the bass drum notes to handle any notes that might overlap
       const note = bassDrum[i];
-      const isInPast = elapsedTime - (startTime + note.start) > 0;
-      const isInFuture = (startTime + note.start) - elapsedTime > 300; // any note that starts more than 300 ms from now
+      const isInPast = elapsedTime > (note.start + kickDrumTimeOffset);
+      const isInFuture = (note.start - elapsedTime) > kickDrumTimeOffset; // any note that starts more than 100 ms from now
       if(isInPast){
         // skip notes already played
         continue;
@@ -252,8 +245,8 @@ function update(){
     
     for(let i = 0; i < snareDrum.length; i++){
       const note = snareDrum[i];
-      const isInPast = elapsedTime - (startTime + note.start) > 0;
-      const isInFuture = (startTime + note.start) - elapsedTime > 300;
+      const isInPast = elapsedTime > (note.start + snareDrumTimeOffset);
+      const isInFuture = (note.start - elapsedTime) > snareDrumTimeOffset;
       if(isInPast){
         continue;
       }
@@ -287,17 +280,53 @@ function keydown(evt){
 }
 document.addEventListener('keydown', keydown);
 
+// Google Gemini helped with this one when trying to figure out why the animations are getting out of alignment with the original audio
+// (it turns out the real issue was I'm dumb and the audio file I had assumed to match the MIDI file that I generated more recently did not actually match,
+// probably since the audio file itself is fairly old now and maybe there was something different about compared to the source file I used to generate the MIDI -__-)
+// but this is a cool feature also!
+let debugNotes = [];
+function scheduleDebugNote(noteStartMs, freq) {
+  const playTime = startTime + (noteStartMs / 1000);
+
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(freq, playTime);
+  
+  // drop the pitch quickly for a punchy blip/thump
+  osc.frequency.exponentialRampToValueAtTime(50, playTime + 0.06);
+
+  gain.gain.setValueAtTime(0.3, playTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, playTime + 0.08);
+
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+
+  osc.start(playTime);
+  osc.stop(playTime + 0.08);
+  
+  return gain;
+}
+
 document.getElementById('start').addEventListener('click', async () => {
   if(!isPlaying){
+    if(audioCtx.state === 'suspended'){
+      await audioCtx.resume();
+    }
+    startTime = audioCtx.currentTime + 0.05; // schedule playback slightly in the future to maximize sync with animation
+    
+    bassDrum.forEach(n => debugNotes.push(scheduleDebugNote(n.start, 120))); // low thump for kick
+    snareDrum.forEach(n => debugNotes.push(scheduleDebugNote(n.start, 440))); // higher blip for snare
+
+    if(audioSource){
+      audioSource.start(startTime);
+    }
     isPlaying = true;
-    clock.start();
-    startTime = audioCtx.currentTime;
-    if(audioSource) audioSource.start();
   }
 });
 
 document.getElementById('stop').addEventListener('click', () => {
-  clock.stop();
   sphere.position.y = 4;
   sphere2.position.y = 4;
   if(bassDrumMesh){
@@ -312,7 +341,13 @@ document.getElementById('stop').addEventListener('click', () => {
     loadAudioFile(audioFileUrl);
   }
   isPlaying = false;
+  debugNotes.forEach(node => node.disconnect());
+  debugNotes = [];
 });
+
+// load demo audio
+audioFileUrl = '../models/080415pianobgm3popver-edit.ogg'; //'../models/080415pianobgm3popver-edit-steinway.ogg';
+loadAudioFile(audioFileUrl);
 
 // get models
 getModel('../models/kickdrum.gltf').then(kickdrum => {
@@ -335,9 +370,9 @@ getModel('../models/snaredrum.gltf').then(snaredrum => {
 
 function animate(){
   controls.update(); // update trackball control
-  requestAnimationFrame(animate);
   update();
   renderer.render(scene, camera);
+  requestAnimationFrame(animate);
 }
 
 animate();
