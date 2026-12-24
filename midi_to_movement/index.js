@@ -87,7 +87,7 @@ scene.add(sphere2);
 
 let isPlaying = false;
 
-const midi = await Midi.fromUrl('../models/080415pianobgm3popver.mid');
+const midi = await Midi.fromUrl('../models/drumtest.mid');
 console.log(midi);
 
 // need to take into account tempo!
@@ -97,7 +97,7 @@ const ppq = midi.header.ppq; // length of a quarter note
 
 // we're only interested in the drums for this demo :)
 // for the specific drumkit i'm using in the MIDI file, it's the "acoust kits 1_2.sf2" soundfont
-const drums = midi.tracks.find(inst => inst.name === 'drum');
+const drums = midi.tracks.find(inst => inst.name === 'acoust kits 1_2');
 
 // let's get the bass drum notes. they'll be with a midi value of 36.
 // helpful! https://computermusicresource.com/midikeys.html
@@ -176,7 +176,9 @@ function generateNotes3d(instrumentNotes, startPosX, offsetZ = 0){
   // startTime is in milliseconds
   const convertStartTimeToPosition = (startTime) => {
     // TODO: not sure what to actually do here yet lol. just playing with numbers for now
-    // I think we want to decide how much distance 1 tick (from the MIDI data) should represent
+    // I think we want to decide how much distance 1 tick (from the MIDI data) should represent.
+    // pretty sure all notes should be going at the same speed so translating them all by the same value in
+    // the update loop should be fine maybe?
     return startTime / 1200;
   }
   
@@ -443,7 +445,7 @@ document.getElementById('toggleDrumSounds').addEventListener('change', (evt) => 
 });
 
 // load demo audio
-audioFileUrl = '../models/080415pianobgm3popver.ogg'; // don't use '../models/080415pianobgm3popver-edit-steinway.ogg' - it's actually slightly different lol
+audioFileUrl = '../models/drumtest.ogg'; // don't use '../models/080415pianobgm3popver-edit-steinway.ogg' - it's actually slightly different lol
 loadAudioFile(audioFileUrl);
 
 // get models
