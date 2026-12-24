@@ -58,9 +58,10 @@ scene.add(plane);
 const planeGeometry2 = new THREE.PlaneGeometry(25, 0.8);
 const planeMaterial2 = new THREE.MeshLambertMaterial({color: 0x000C9D});
 const plane2 = new THREE.Mesh(planeGeometry2, planeMaterial2);
-plane2.translateY(0.1);
+plane2.translateY(0.08);
 plane2.translateZ(4.5);
 plane2.rotateX(-Math.PI / 2);
+//plane2.material.wireframe = true;
 scene.add(plane2);
 
 // sphere representing bass drum
@@ -114,7 +115,7 @@ const bassDrumNotes = drums.notes.filter(n => n.midi === 36);
 const snareDrumNotes = drums.notes.filter(n => n.midi === 40);
 
 const bassDrum = getNoteDurations(bassDrumNotes);
-console.log(bassDrum);
+//console.log(bassDrum);
 
 const snareDrum = getNoteDurations(snareDrumNotes);
 
@@ -177,15 +178,15 @@ function getModel(modelFilePath){
 function generateNotes3d(instrumentNotes, startPosX, color = '#aaaaaa', offsetZ = 0){
   const convertStartTimeToPosition = (ticks) => {
     // TODO: not sure what to actually do here yet lol. just playing with numbers for now
-    // I think we want to decide how much distance 1 tick (from the MIDI data) should represent.
+    // I think we want to decide how much distance 1 tick (from the MIDI data) should represent?
     // pretty sure all notes should be going at the same speed so translating them all by the same value in
     // the update loop should be fine maybe?
-    return ticks / 128 / 2;
+    return ticks / 128 / 2; // this value seems to work well enough but not fully sure why yet
   }
   
   return instrumentNotes.map(note => {
     // create a 3d sphere for the note
-    const sphereGeometry = new THREE.SphereGeometry(0.2, 32, 16);
+    const sphereGeometry = new THREE.SphereGeometry(0.18, 32, 16);
     const sphereMaterial = new THREE.MeshPhongMaterial({color});
     const sphere = new THREE.Mesh(sphereGeometry, sphereMaterial);
     sphere.receiveShadow = true;
@@ -201,6 +202,7 @@ function generateNotes3d(instrumentNotes, startPosX, color = '#aaaaaa', offsetZ 
     
     return {
       mesh: sphere,
+      hit: false, // used to indicate whether this note was evaluated yet for the rhythm game idea
       ...note,
     };
   });
@@ -227,7 +229,7 @@ function markOrRemoveOldestNote(notes){
       notes[0].mesh.material.color = new THREE.Color('#111111');
     }*/
     
-    if(oldestNoteZPos > targetAreaMidpoint + 0.3){
+    if(oldestNoteZPos > targetAreaMidpoint + 0.5){
       notes[0].mesh.visible = false;
       notes.shift(); 
     }
@@ -245,24 +247,22 @@ function evaluateNoteHitAccuracy(note){
   // we want to see if that keypress coincided with the note being in the right
   // z position
   
-  // we consider the target area plane's midpoint to be where a perfect note hit should be
+  // we consider the target area plane's center to be where a perfect note hit should be
   const targetAreaMidpoint = plane2.position.z;
   
-  const delta = note.position.z - targetAreaMidpoint;
+  const delta = targetAreaMidpoint - note.position.z;
   
   // if delta is too positive, it's past the midpoint and shouldn't be considered at all for evaluation
-  if(delta > 0.05) return;
+  //if(delta > 0.05) return;
   
   // let's change the color of the note to a color representing how accurate the hit was
-  if(delta >= -0.05 && delta <= 0.05){
+  if(delta >= 0 && delta <= 0.2){
     note.material.color = new THREE.Color('#8cf019'); // neon green
-  }else if(delta > -0.05){
+  }else if(delta > 0.2 && delta <= 0.3){
     note.material.color = new THREE.Color('#e6f019'); // yellow 
-  }else if(delta >= -0.08){
-    note.material.color = new THREE.Color('#f0ac19'); // orange
-  }else{
+  }else if(delta > 0.3){
     // the note hit was way too early
-    note.material.color = new THREE.Color('#f03919'); // red
+    note.material.color = new THREE.Color('#ff3919'); // red
   }
 }
 
@@ -331,13 +331,13 @@ function update(){
     for(let note of bassDrumNotes3d){
       // make visible if in range
       toggle3dNoteVisibility(note.mesh);
-      note.mesh.translateZ(0.015);
+      note.mesh.translateZ(0.015); // TODO: this value seems to work well enough but not sure why yet. definitely need to dynamically derive it, probably based on bpm?
       markOrRemoveOldestNote(bassDrumNotes3d);
     }
     
     for(let note of snareDrumNotes3d){
       toggle3dNoteVisibility(note.mesh);
-      note.mesh.translateZ(0.015);
+      note.mesh.translateZ(0.015); // TODO: this value seems to work well enough but not sure why yet. definitely need to dynamically derive it, probably based on bpm?
       markOrRemoveOldestNote(snareDrumNotes3d);
     }
     
@@ -407,26 +407,29 @@ function update(){
 }
 
 // for rhythm game idea
-// TODO: this is faulty logic because it only takes into account the oldest note, which means we have to wait until the oldest
-// note is removed before the next one can be considered for a keypress.
-//
-// I think every registered keypress should evaluate the oldest note but then mark that note
+// Every registered keypress should evaluate the oldest note but then mark that note
 // as one that can't be evaluated again so every note can only be looked at once and that way
-// we can take into account notes that come in fast succession properly, for example.
+// we can take into account notes that come in fast succession properly.
 function keydown(evt){
   if(evt.keyCode === 65){
     // a
     // this is for hitting bass drum notes
     if(bassDrumNotes3d.length > 0){
-      const latestBassDrumNote = bassDrumNotes3d[0];
-      evaluateNoteHitAccuracy(latestBassDrumNote.mesh);
+      const latestBassDrumNote = bassDrumNotes3d.find(n => n.hit === false); // note that the hit property
+      if(latestBassDrumNote){
+        evaluateNoteHitAccuracy(latestBassDrumNote.mesh);
+        latestBassDrumNote.hit = true;
+      }
     }
   }else if(evt.keyCode === 68){
     // d
     // this is for hitting snare drum notes
     if(snareDrumNotes3d.length > 0){
-      const latestSnareDrumNote = snareDrumNotes3d[0];
-      evaluateNoteHitAccuracy(latestSnareDrumNote.mesh);
+      const latestSnareDrumNote = snareDrumNotes3d.find(n => n.hit === false);
+      if(latestSnareDrumNote){
+        evaluateNoteHitAccuracy(latestSnareDrumNote.mesh);
+        latestSnareDrumNote.hit = true;
+      }
     }
   }
 }
