@@ -87,7 +87,7 @@ scene.add(sphere2);
 
 let isPlaying = false;
 
-const midi = await Midi.fromUrl('../models/drumtest.mid');
+const midi = await Midi.fromUrl('../models/080415pianobgm3popver.mid');//'../models/drumtest.mid');
 console.log(midi);
 
 // need to take into account tempo!
@@ -97,7 +97,7 @@ const ppq = midi.header.ppq; // length of a quarter note
 
 // we're only interested in the drums for this demo :)
 // for the specific drumkit i'm using in the MIDI file, it's the "acoust kits 1_2.sf2" soundfont
-const drums = midi.tracks.find(inst => inst.name === 'acoust kits 1_2');
+const drums = midi.tracks.find(inst => inst.name === 'drum'); //'acoust kits 1_2');
 
 // let's get the bass drum notes. they'll be with a midi value of 36.
 // helpful! https://computermusicresource.com/midikeys.html
@@ -110,9 +110,12 @@ const bassDrum = getNoteDurations(bassDrumNotes);
 console.log(bassDrum);
 
 const zOffsetBassDrum = 2.5;
-const bassDrumNotes3d = generateNotes3d(bassDrum, -5, zOffsetBassDrum);
+const bassDrumNotes3d = generateNotes3d(bassDrumNotes, -5, zOffsetBassDrum);
 
 const snareDrum = getNoteDurations(snareDrumNotes);
+
+const zOffsetSnareDrum = 2.5;
+const snareDrumNotes3d = generateNotes3d(snareDrumNotes, 5, zOffsetSnareDrum);
 
 let startTime = null;
 
@@ -170,16 +173,15 @@ function getModel(modelFilePath){
 }
 
 // generate the notes that users should try to "hit" on time
-// instrumentNotes should be the output of getNoteDurations()
+// instrumentNotes should come from the MIDI data (e.g. see bassDrumNotes)
 // offsetZ should be how far the notes should be from the target area (the area where note hits get registered)
 function generateNotes3d(instrumentNotes, startPosX, offsetZ = 0){
-  // startTime is in milliseconds
-  const convertStartTimeToPosition = (startTime) => {
+  const convertStartTimeToPosition = (ticks) => {
     // TODO: not sure what to actually do here yet lol. just playing with numbers for now
     // I think we want to decide how much distance 1 tick (from the MIDI data) should represent.
     // pretty sure all notes should be going at the same speed so translating them all by the same value in
     // the update loop should be fine maybe?
-    return startTime / 1200;
+    return ticks / 128 / 2;
   }
   
   return instrumentNotes.map(note => {
@@ -191,7 +193,7 @@ function generateNotes3d(instrumentNotes, startPosX, offsetZ = 0){
     sphere.castShadow = true;
     sphere.position.x = startPosX;
     sphere.position.y = 0.025;
-    sphere.position.z = offsetZ - convertStartTimeToPosition(note.start); //-5;
+    sphere.position.z = offsetZ - convertStartTimeToPosition(note.ticks); //-5;
     
     // TODO: make sphere initially invisible
     //sphere.visible = false;
@@ -268,8 +270,12 @@ function update(){
     
     // rhythm game stuff
     for(let note of bassDrumNotes3d){
-      note.mesh.translateZ(0.01);
-    }  
+      note.mesh.translateZ(0.015);
+    }
+    
+    for(let note of snareDrumNotes3d){
+      note.mesh.translateZ(0.015);
+    }
     
     // animation stuff
     // handle kick drum
@@ -381,7 +387,7 @@ document.getElementById('start').addEventListener('click', async () => {
       await audioCtx.resume();
     }
     
-    startTime = audioCtx.currentTime + 2; // 3s before start //0.05; // schedule playback slightly in the future to maximize sync with animation
+    startTime = audioCtx.currentTime + 2; // 2s before start //0.05; // schedule playback slightly in the future to maximize sync with animation
     
     bassDrum.forEach(n => debugNotes.push(scheduleDebugNote(startTime, n.start, 120))); // low thump for kick
     snareDrum.forEach(n => debugNotes.push(scheduleDebugNote(startTime, n.start, 440))); // higher-pitched blip for snare
@@ -445,7 +451,7 @@ document.getElementById('toggleDrumSounds').addEventListener('change', (evt) => 
 });
 
 // load demo audio
-audioFileUrl = '../models/drumtest.ogg'; // don't use '../models/080415pianobgm3popver-edit-steinway.ogg' - it's actually slightly different lol
+audioFileUrl = '../models/080415pianobgm3popver.ogg'; //'../models/drumtest.ogg'; // don't use '../models/080415pianobgm3popver-edit-steinway.ogg' - it's actually slightly different lol
 loadAudioFile(audioFileUrl);
 
 // get models
