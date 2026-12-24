@@ -44,7 +44,7 @@ const hemiLight = new THREE.HemisphereLight(0x111111);
 hemiLight.position.set(0, 0, 0);
 scene.add(hemiLight);
 
-// add a plane and a sphere
+// add a plane
 const planeGeometry = new THREE.PlaneGeometry(25, 25);
 const planeMaterial = new THREE.MeshLambertMaterial({color: 0x055C9D});
 const plane = new THREE.Mesh(planeGeometry, planeMaterial);
@@ -52,6 +52,16 @@ plane.rotateX(-Math.PI / 2);
 plane.receiveShadow = true;
 plane.castShadow = true;
 scene.add(plane);
+
+// add another plane to represent the target area where keypresses can get registered as note hits
+// for our rhythm game idea
+const planeGeometry2 = new THREE.PlaneGeometry(25, 0.8);
+const planeMaterial2 = new THREE.MeshLambertMaterial({color: 0x000C9D});
+const plane2 = new THREE.Mesh(planeGeometry2, planeMaterial2);
+plane2.translateY(0.1);
+plane2.translateZ(4.5);
+plane2.rotateX(-Math.PI / 2);
+scene.add(plane2);
 
 // sphere representing bass drum
 const sphereGeometry = new THREE.SphereGeometry(0.9, 32, 16);
@@ -97,6 +107,11 @@ const bassDrumNotes = drums.notes.filter(n => n.midi === 36);
 const snareDrumNotes = drums.notes.filter(n => n.midi === 40);
 
 const bassDrum = getNoteDurations(bassDrumNotes);
+console.log(bassDrum);
+
+const zOffsetBassDrum = 2.5;
+const bassDrumNotes3d = generateNotes3d(bassDrum, -5, zOffsetBassDrum);
+
 const snareDrum = getNoteDurations(snareDrumNotes);
 
 let startTime = null;
@@ -152,6 +167,42 @@ function getModel(modelFilePath){
       }
     );
   });
+}
+
+// generate the notes that users should try to "hit" on time
+// instrumentNotes should be the output of getNoteDurations()
+// offsetZ should be how far the notes should be from the target area (the area where note hits get registered)
+function generateNotes3d(instrumentNotes, startPosX, offsetZ = 0){
+  // startTime is in milliseconds
+  const convertStartTimeToPosition = (startTime) => {
+    // TODO: not sure what to actually do here yet lol. just playing with numbers for now
+    // I think we want to decide how much distance 1 tick (from the MIDI data) should represent
+    return startTime / 1200;
+  }
+  
+  return instrumentNotes.map(note => {
+    // create a 3d sphere for the note
+    const sphereGeometry = new THREE.SphereGeometry(0.2, 32, 16);
+    const sphereMaterial = new THREE.MeshPhongMaterial({color: '#aaaaaa'});
+    const sphere = new THREE.Mesh(sphereGeometry, sphereMaterial);
+    sphere.receiveShadow = true;
+    sphere.castShadow = true;
+    sphere.position.x = startPosX;
+    sphere.position.y = 0.025;
+    sphere.position.z = offsetZ - convertStartTimeToPosition(note.start); //-5;
+    
+    // TODO: make sphere initially invisible
+    //sphere.visible = false;
+    
+    scene.add(sphere);
+    
+    return {
+      mesh: sphere,
+      ...note,
+    }
+  });
+  
+  return notes3d;
 }
 
 // given some value of ticks for a note,
@@ -210,9 +261,15 @@ function getDrumMorphAmount(elapsedTime, noteStart, offset){
 }
 
 function update(){
-  if(isPlaying && bassDrum && snareDrum){
+  if(isPlaying && bassDrum && snareDrum){    
     const elapsedTime = (audioCtx.currentTime - startTime) * 1000; // in milliseconds
     
+    // rhythm game stuff
+    for(let note of bassDrumNotes3d){
+      note.mesh.translateZ(0.01);
+    }  
+    
+    // animation stuff
     // handle kick drum
     const kickDrumTimeOffset = 100; // milliseconds offset
     
@@ -322,7 +379,7 @@ document.getElementById('start').addEventListener('click', async () => {
       await audioCtx.resume();
     }
     
-    startTime = audioCtx.currentTime + 0.05; // schedule playback slightly in the future to maximize sync with animation
+    startTime = audioCtx.currentTime + 2; // 3s before start //0.05; // schedule playback slightly in the future to maximize sync with animation
     
     bassDrum.forEach(n => debugNotes.push(scheduleDebugNote(startTime, n.start, 120))); // low thump for kick
     snareDrum.forEach(n => debugNotes.push(scheduleDebugNote(startTime, n.start, 440))); // higher-pitched blip for snare
