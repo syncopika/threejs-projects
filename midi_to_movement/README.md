@@ -17,4 +17,4 @@ Similarly, any instrument can be analyzed in this way from the MIDI file.
 Additionally, I implemented a super rudimentary rhythm game idea but hopefully it further demonstrates how we can leverage MIDI data! :D
 
 rhythm game mode:
-![gif of the demo's rhythm game mode](24-12-2026_131708)
+![gif of the demo's rhythm game mode](24-12-2026_131708.gif)
