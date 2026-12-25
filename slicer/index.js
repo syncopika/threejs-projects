@@ -86,7 +86,7 @@ scene.add(slicingPlaneMesh);
 */
 
 const slicingPlane = new THREE.Plane(new THREE.Vector3(1, 0, -0.1));
-const sliceHelper = new THREE.PlaneHelper(slicingPlane, 5, 0xffff00);
+const sliceHelper = new THREE.PlaneHelper(slicingPlane, 25, 0xff0000);
 scene.add(sliceHelper);
 
 function meshVertexToWorldSpace(mesh, vertexIndex){
@@ -95,9 +95,9 @@ function meshVertexToWorldSpace(mesh, vertexIndex){
   return mesh.localToWorld(vertex);
 }
 
-function addVertexMarker(vertex){
+function addVertexMarker(vertex, color = 0x00ffff){
   const cubeGeo = new THREE.BoxGeometry(0.03, 0.03, 0.03);
-  const cubeMat = new THREE.MeshStandardMaterial({color: 0x00ffff});
+  const cubeMat = new THREE.MeshStandardMaterial({color});
   const cube = new THREE.Mesh(cubeGeo, cubeMat);
   cube.position.copy(vertex);
   scene.add(cube);
@@ -105,6 +105,8 @@ function addVertexMarker(vertex){
 
 // find vertices of the sphere closest to the slicing plane
 console.log(sphere.geometry);
+const verticesToSplitLeft = [];
+const verticesToSplitRight = [];
 sphere.geometry.vertices.forEach((v, idx) => {
   const worldSpaceVert = meshVertexToWorldSpace(sphere, idx);
   
@@ -112,11 +114,20 @@ sphere.geometry.vertices.forEach((v, idx) => {
   const distance = slicingPlane.distanceToPoint(worldSpaceVert);
   //console.log(distance);
   
-  if(Math.abs(distance) <= 0.085){
+  if(Math.abs(distance) <= 0.089){
     console.log('adding vertex marker');
-    addVertexMarker(worldSpaceVert);
+    //addVertexMarker(worldSpaceVert);
+    
+    if(distance < 0){
+      verticesToSplitLeft.push(worldSpaceVert);
+    }else{
+      verticesToSplitRight.push(worldSpaceVert);
+    }
   }
 });
+
+verticesToSplitLeft.forEach(v => addVertexMarker(v));
+verticesToSplitRight.forEach(v => addVertexMarker(v, 0xffff00));
 
 // TODO: after we get vertices closest to the slicing plane,
 // figure out which and how to create new faces to make separate meshes
