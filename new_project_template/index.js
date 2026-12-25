@@ -11,13 +11,6 @@ camera.position.set(0, 4, 10);
 //const mouse = new THREE.Vector2();
 //const clock = new THREE.Clock();
 
-/* set up trackball control if needed
-const controls = new THREE.TrackballControls(camera, renderer.domElement);
-controls.rotateSpeed = 3.2;
-controls.zoomSpeed = 1.2;
-controls.panSpeed = 0.8;
-*/
-
 const loadingManager = new THREE.LoadingManager();
 setupLoadingManager(loadingManager);
 
@@ -28,6 +21,13 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.setSize(container.clientWidth, container.clientHeight);    
 container.appendChild(renderer.domElement);
+
+/* set up trackball control if needed
+const controls = new THREE.TrackballControls(camera, renderer.domElement);
+controls.rotateSpeed = 3.2;
+controls.zoomSpeed = 1.2;
+controls.panSpeed = 0.8;
+*/
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xeeeeee);
