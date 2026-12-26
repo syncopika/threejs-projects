@@ -75,22 +75,12 @@ scene.add(sphere);
 
 controls.target.copy(sphere.position);
 
-/* add a plane to slice the mesh
-const slicingPlaneGeo = new THREE.PlaneGeometry(2, 2);
-const slicingPlaneMat = new THREE.MeshStandardMaterial({color: 0xff0000, side: THREE.DoubleSide});
-const slicingPlaneMesh = new THREE.Mesh(slicingPlaneGeo, slicingPlaneMat);
-slicingPlaneMesh.rotateY(-Math.PI / 2);
-slicingPlaneMesh.translateY(4);
-slicingPlaneMesh.translateZ(-0.1);
-scene.add(slicingPlaneMesh);
-*/
-
-const slicingPlane = new THREE.Plane(new THREE.Vector3(1, 0, -0.1));
+const slicingPlane = new THREE.Plane(new THREE.Vector3(1, 0, 0.1)); //, 0.1);
 const sliceHelper = new THREE.PlaneHelper(slicingPlane, 25, 0xff0000);
 scene.add(sliceHelper);
 
 function meshVertexToWorldSpace(mesh, vertexIndex){
-  mesh.updateMatrixWorld(true); // TODO: verify if this is actually necessary
+  mesh.updateMatrixWorld(true);
   const vertex = mesh.geometry.vertices[vertexIndex].clone();
   return mesh.localToWorld(vertex);
 }
@@ -116,7 +106,7 @@ sphere.geometry.vertices.forEach((v, idx) => {
   const distance = slicingPlane.distanceToPoint(worldSpaceVert);
   //console.log(distance);
   
-  if(Math.abs(distance) <= 0.089){
+  if(Math.abs(distance) <= 0.09){
     console.log('adding vertex marker');
     //addVertexMarker(worldSpaceVert);
     
@@ -152,7 +142,7 @@ function createNewFaceForSide(geometry, flipNormal, vertexIndicesForSide){
   
   // make the new triangles for the face
   for(let i = 0; i < vertexIndicesForSide.length; i++){
-    // add 3 new vertex indices (which includes the new central vertex) for a new triangle in to faceIndices, which will represent an index array (not position)
+    // add new triangle face
     const currVertIdx = vertexIndicesForSide[i];
     const nextVertIdx = vertexIndicesForSide[(i + 1) % vertexIndicesForSide.length]; // wraparound
     const newFace = flipNormal ? new THREE.Face3(centralVertexIdx, nextVertIdx, currVertIdx) : new THREE.Face3(centralVertexIdx, currVertIdx, nextVertIdx);
