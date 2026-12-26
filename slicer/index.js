@@ -106,7 +106,9 @@ function addVertexMarker(vertex, color = 0x00ffff){
 // find vertices of the sphere closest to the slicing plane
 console.log(sphere.geometry);
 const verticesToSplitLeft = [];
+const vertexIndicesToSplitLeft = [];
 const verticesToSplitRight = [];
+const vertexIndicesToSplitRight = [];
 sphere.geometry.vertices.forEach((v, idx) => {
   const worldSpaceVert = meshVertexToWorldSpace(sphere, idx);
   
@@ -120,8 +122,10 @@ sphere.geometry.vertices.forEach((v, idx) => {
     
     if(distance < 0){
       verticesToSplitLeft.push(worldSpaceVert);
+      vertexIndicesToSplitLeft.push(idx);
     }else{
       verticesToSplitRight.push(worldSpaceVert);
+      vertexIndicesToSplitRight.push(idx);
     }
   }
 });
@@ -129,8 +133,40 @@ sphere.geometry.vertices.forEach((v, idx) => {
 verticesToSplitLeft.forEach(v => addVertexMarker(v));
 verticesToSplitRight.forEach(v => addVertexMarker(v, 0xffff00));
 
-// TODO: after we get vertices closest to the slicing plane,
-// figure out which and how to create new faces to make separate meshes
+createNewFaceForSide(sphere.geometry, false, vertexIndicesToSplitLeft);
+createNewFaceForSide(sphere.geometry, false, vertexIndicesToSplitRight);
+
+function createNewFaceForSide(geometry, flipNormal, vertexIndicesForSide){
+  // create a new central vertex for triangulation
+  // note that the formula below to find the central vertex really only works well
+  // if all the points are equidistant from the center and evenly spaced.  
+  // we're using it here for simplicity and because we just need some 
+  // central point for triangulation purposes.
+  const centralVertex = new THREE.Vector3();
+  vertexIndicesForSide.forEach(vIdx => centralVertex.add(geometry.vertices[vIdx]));
+  centralVertex.divideScalar(vertexIndicesForSide.length);
+  
+  // add central vertex
+  const centralVertexIdx = geometry.vertices.length;
+  geometry.vertices.push(centralVertex);
+  
+  // make the new triangles for the face
+  for(let i = 0; i < vertexIndicesForSide.length; i++){
+    // add 3 new vertex indices (which includes the new central vertex) for a new triangle in to faceIndices, which will represent an index array (not position)
+    const currVertIdx = vertexIndicesForSide[i];
+    const nextVertIdx = vertexIndicesForSide[(i + 1) % vertexIndicesForSide.length]; // wraparound
+    const newFace = flipNormal ? new THREE.Face3(centralVertexIdx, nextVertIdx, currVertIdx) : new THREE.Face3(centralVertexIdx, currVertIdx, nextVertIdx);
+    geometry.faces.push(newFace);
+  }
+  
+  // recompute stuff
+  geometry.computeFaceNormals();
+  geometry.computeVertexNormals();
+  geometry.verticesNeedUpdate = true;
+  geometry.elementsNeedUpdate = true;
+}
+
+// TODO: how to make separate meshes
 
 function getModel(modelFilePath){
   return new Promise((resolve) => {
