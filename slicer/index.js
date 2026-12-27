@@ -75,7 +75,7 @@ sphere.material.wireframe = true;
 
 controls.target.copy(sphere.position);
 
-const slicingPlane = new THREE.Plane(new THREE.Vector3(1, 0, 0.1)); //, 0.1);
+const slicingPlane = new THREE.Plane(new THREE.Vector3(1, 0, 0), 0.1);
 console.log(slicingPlane);
 
 const sliceHelper = new THREE.PlaneHelper(slicingPlane, 25, 0xff0000);
@@ -92,6 +92,7 @@ function addVertexMarker(vertex, color = 0x00ffff){
   const cubeMat = new THREE.MeshStandardMaterial({color});
   const cube = new THREE.Mesh(cubeGeo, cubeMat);
   cube.position.copy(vertex);
+  cube.name = 'vertexMarker';
   scene.add(cube);
 }
 
@@ -170,8 +171,6 @@ function addVertexToGeometry(geometry, vertexToAdd){
 }
 
 function splitGeometry(geometry){
-  //const xCut = slicingPlane.normal.x;
-  
   // split the faces into left and right sections. we'll generate separate geometry for each.
   const leftGeo = new THREE.Geometry();
   const rightGeo = new THREE.Geometry();
@@ -185,7 +184,7 @@ function splitGeometry(geometry){
     // for now, just assume the slicing plane is cutting the x-axis (so we have left and right sections across the x axis)
     const avgX = (vertexA.x + vertexB.x + vertexC.x) / 3;
     
-    const isLeft = avgX < 0; //= xCut;
+    const isLeft = avgX < -slicingPlane.constant; // make negative because contant is inverted
     
     const targetGeo = isLeft ? leftGeo : rightGeo;
     
@@ -269,11 +268,12 @@ getModel('../models/f-18.glb').then(jetScene => {
   selectedMesh.material.wireframe = true;
 });
 
-let alreadySplit = false;
 document.getElementById('splitMesh').addEventListener('click', () => {
-  if(alreadySplit) return;
-  
-  alreadySplit = true;
+  for(let child of scene.children){
+    if(['leftMesh', 'rightMesh', 'vertexMarker'].includes(child.name)){
+      scene.remove(child);
+    }
+  }
   
   const meshToSplit = selectedMesh; //sphere;
   let meshGeometry = meshToSplit.geometry;
@@ -287,13 +287,6 @@ document.getElementById('splitMesh').addEventListener('click', () => {
   
   const {leftGeo, rightGeo} = splitGeometry(meshGeometry);
   
-  /*
-  for(let child of scene.children){
-    if(child.type === 'Mesh'){
-      scene.remove(child);
-    }
-  }*/
-  
   const leftMat = new THREE.MeshStandardMaterial({color: 0xaaaaaa, side: THREE.DoubleSide});
   const rightMat = new THREE.MeshLambertMaterial({color: 0x111111, side: THREE.DoubleSide});
   
@@ -301,23 +294,19 @@ document.getElementById('splitMesh').addEventListener('click', () => {
   leftMesh.position.set(-1.5, 4, 0);
   //leftMesh.material.wireframe = true;
   leftMesh.castShadow = true;
+  leftMesh.name = 'leftMesh';
   
   const rightMesh = new THREE.Mesh(rightGeo, rightMat);
   rightMesh.position.set(1.5, 4, 0);
   rightMesh.castShadow = true;
   rightMesh.material.wireframe = true;
-  
-  /*
-  console.log(leftMesh);
-  console.log(rightMesh);
-  
-  console.log(leftMesh.geometry.vertices.length);
-  console.log(leftMesh.geometry.faces.length);
-  
-  console.log(rightMesh.geometry.vertices.length);
-  console.log(rightMesh.geometry.faces.length);
-  */
+  rightMesh.name = 'rightMesh';
   
   scene.add(leftMesh);
   scene.add(rightMesh);
+});
+
+document.getElementById('moveSlicingPlane').addEventListener('change', (evt) => {
+  const newVal = parseFloat(evt.target.value);
+  slicingPlane.constant = -newVal;
 });
