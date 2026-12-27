@@ -1,5 +1,6 @@
 // slicer idea demo
 // exploring how to break up a model into discrete meshes
+// once again, I owe some credit to Google Gemini for fielding some questions I had and offering suggestions on strategy/algorithms/papers to look at
 // https://github.com/dgreenheck/OpenFracture
 // https://www.scitepress.org/papers/2017/60972/60972.pdf
 // https://www.inf.ufpr.br/murilo/public/CAD-slicing.pdf
@@ -112,9 +113,7 @@ function generateSplitFaces(geometry){
     const distance = slicingPlane.distanceToPoint(worldSpaceVert);
     //console.log(distance);
     
-    if(Math.abs(distance) <= 0.09){
-      //addVertexMarker(worldSpaceVert);
-      
+    if(Math.abs(distance) <= 0.08){
       if(distance < 0){
         verticesToSplitLeft.push(worldSpaceVert);
         vertexIndicesToSplitLeft.push(idx);
@@ -135,7 +134,8 @@ function generateSplitFaces(geometry){
 function createNewFaceForSide(geometry, flipNormal, vertexIndicesForSide){
   // create a new central vertex for triangulation
   // note that the formula below to find the central vertex really only works well
-  // if all the points are equidistant from the center and evenly spaced.  
+  // if all the points are equidistant from the center and evenly spaced.
+  //
   // we're using it here for simplicity and because we just need some 
   // central point for triangulation purposes.
   const centralVertex = new THREE.Vector3();
@@ -278,6 +278,8 @@ document.getElementById('splitMesh').addEventListener('click', () => {
   const meshToSplit = selectedMesh; //sphere;
   let meshGeometry = meshToSplit.geometry;
   
+  // note that this is using the legacy THREE.Geometry from three.js r120. with newer versions, we'd have to use
+  // the attributes and indices properties of BufferGeometry (no vertices or faces attributes).
   if(meshGeometry.type === 'BufferGeometry'){
     meshGeometry = new THREE.Geometry().fromBufferGeometry(meshGeometry);
   }
@@ -309,4 +311,8 @@ document.getElementById('splitMesh').addEventListener('click', () => {
 document.getElementById('moveSlicingPlane').addEventListener('change', (evt) => {
   const newVal = parseFloat(evt.target.value);
   slicingPlane.constant = -newVal;
+});
+
+document.getElementById('toggleSlicingPlaneHelper').addEventListener('change', (evt) => {
+  sliceHelper.visible = evt.target.checked;
 });

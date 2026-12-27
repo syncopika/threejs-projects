@@ -20,6 +20,10 @@
         text-align: center;
         margin: 0 auto;
       }
+      
+      button {
+        margin: 8px;
+      }
     </style>
   </head>
 
@@ -32,8 +36,16 @@
     <p> slice a mesh into separate parts </p>
     
     <div>
-      <label for='moveSlicingPlane'>move slicing plane along x-axis: </label>
-      <input value='0.1' min='-1.0' max='1.0' step='0.1' type='range' id='moveSlicingPlane' />
+      <div>
+        <label for='moveSlicingPlane'>move slicing plane along x-axis: </label>
+        <input value='0.1' min='-2.0' max='2.0' step='0.1' type='range' id='moveSlicingPlane' />
+      </div>
+      
+      <div>
+        <label for='toggleSlicingPlaneHelper'>toggle slicing plane helper visibility: </label>
+        <input id='toggleSlicingPlaneHelper' type='checkbox' checked />
+      </div>
+      
       <button id='splitMesh'> split mesh </button>
     </div>
   </body>

@@ -1,5 +1,5 @@
-# new_project_template  
+# slicer idea
     
-Talk about your new project.    
-    
-![show a gif or screenshot here!]()    
+This demo explores how to separate a mesh into parts!
+
+![screenshot](screenshot.png)  
