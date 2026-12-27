@@ -76,6 +76,8 @@ scene.add(sphere);
 controls.target.copy(sphere.position);
 
 const slicingPlane = new THREE.Plane(new THREE.Vector3(1, 0, 0.1)); //, 0.1);
+console.log(slicingPlane);
+
 const sliceHelper = new THREE.PlaneHelper(slicingPlane, 25, 0xff0000);
 scene.add(sliceHelper);
 
@@ -156,7 +158,45 @@ function createNewFaceForSide(geometry, flipNormal, vertexIndicesForSide){
   geometry.elementsNeedUpdate = true;
 }
 
-// TODO: how to make separate meshes
+// clone and add a vertex from the original geometry to the new geometry.
+// return the index of the added vertex (relative to the new geometry's vertices array)
+function addVertexToGeometry(geometry, vertexToAdd){
+  const vertClone = vertexToAdd.clone();
+  geometry.vertices.push(vertClone);
+  return geometry.vertices.length - 1;
+}
+
+function splitGeometry(geometry){
+  //const xCut = slicingPlane.normal.x;
+  
+  // split the faces into left and right sections. we'll generate separate geometry for each.
+  const leftGeo = new THREE.Geometry();
+  const rightGeo = new THREE.Geometry();
+  
+  geometry.faces.forEach(f => {
+    // determine what side the face falls into
+    const vertexA = geometry.vertices[f.a];
+    const vertexB = geometry.vertices[f.b];
+    const vertexC = geometry.vertices[f.c];
+    
+    // for now, just assume the slicing plane is cutting the x-axis (so we have left and right sections across the x axis)
+    const avgX = (vertexA.x + vertexB.x + vertexC.x) / 3;
+    
+    const isLeft = avgX < 0; //= xCut;
+    
+    const targetGeo = isLeft ? leftGeo : rightGeo;
+    
+    // make a copy of each vertex and add it to the target geometry
+    const aIdx = addVertexToGeometry(targetGeo, vertexA);
+    const bIdx = addVertexToGeometry(targetGeo, vertexB);
+    const cIdx = addVertexToGeometry(targetGeo, vertexC);
+    
+    // then add generate a new face and add to target geometry
+    targetGeo.faces.push(new THREE.Face3(aIdx, bIdx, cIdx));
+  });
+  
+  return {leftGeo, rightGeo};
+}
 
 function getModel(modelFilePath){
   return new Promise((resolve) => {
@@ -195,7 +235,6 @@ function keydown(evt){
 }
 document.addEventListener('keydown', keydown);
 
-
 function animate(){
   controls.update(); // update trackball control
   requestAnimationFrame(animate);
@@ -204,3 +243,43 @@ function animate(){
 }
 
 animate();
+
+let alreadySplit = false;
+document.getElementById('splitMesh').addEventListener('click', () => {
+  if(alreadySplit) return;
+  
+  alreadySplit = true;
+  
+  const meshToSplit = sphere;
+  const meshGeometry = meshToSplit.geometry;
+  const {leftGeo, rightGeo} = splitGeometry(meshGeometry);
+  
+  /*
+  for(let child of scene.children){
+    if(child.type === 'Mesh'){
+      scene.remove(child);
+    }
+  }*/
+  
+  const leftMat = new THREE.MeshLambertMaterial({color: '#aaaaaa'});
+  const rightMat = new THREE.MeshStandardMaterial({color: '#111111'});
+  
+  const leftMesh = new THREE.Mesh(leftGeo, leftMat);
+  leftMesh.position.set(-1.5, 4, 0);
+  leftMesh.material.wireframe = true;
+  
+  const rightMesh = new THREE.Mesh(rightGeo, rightMat);
+  rightMesh.position.set(1.5, 4, 0);
+  
+  console.log(leftMesh);
+  console.log(rightMesh);
+  
+  console.log(leftMesh.geometry.vertices.length);
+  console.log(leftMesh.geometry.faces.length);
+  
+  console.log(rightMesh.geometry.vertices.length);
+  console.log(rightMesh.geometry.faces.length);
+  
+  scene.add(leftMesh);
+  scene.add(rightMesh);
+});
