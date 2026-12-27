@@ -42,7 +42,7 @@ spotLight.position.set(0, 40, -5);
 spotLight.castShadow = true;
 spotLight.shadow.mapSize.width = 1024;
 spotLight.shadow.mapSize.height = 1024;
-//scene.add(spotLight);
+scene.add(spotLight);
 
 //const pointLight = new THREE.PointLight(0xffffff, 1, 0);
 //pointLight.position.set(2, 10, 2);
@@ -55,7 +55,7 @@ scene.add(hemiLight);
 
 // add a plane and a sphere
 const planeGeometry = new THREE.PlaneGeometry(25, 25);
-const planeMaterial = new THREE.MeshLambertMaterial({color: 0x055C9D});
+const planeMaterial = new THREE.MeshLambertMaterial({color: 0x151C1D});
 const plane = new THREE.Mesh(planeGeometry, planeMaterial);
 plane.rotateX(-Math.PI / 2);
 plane.receiveShadow = true;
@@ -96,37 +96,39 @@ function addVertexMarker(vertex, color = 0x00ffff){
 }
 
 // find vertices of the sphere closest to the slicing plane
-console.log(sphere.geometry);
-const verticesToSplitLeft = [];
-const vertexIndicesToSplitLeft = [];
-const verticesToSplitRight = [];
-const vertexIndicesToSplitRight = [];
-sphere.geometry.vertices.forEach((v, idx) => {
-  const worldSpaceVert = meshVertexToWorldSpace(sphere, idx);
+function generateSplitFaces(geometry){
+  const verticesToSplitLeft = [];
+  const vertexIndicesToSplitLeft = [];
+  const verticesToSplitRight = [];
+  const vertexIndicesToSplitRight = [];
   
-  // https://threejs.org/docs/?q=distancetopoin#Plane.distanceToPoint
-  const distance = slicingPlane.distanceToPoint(worldSpaceVert);
-  //console.log(distance);
-  
-  if(Math.abs(distance) <= 0.09){
-    console.log('adding vertex marker');
-    //addVertexMarker(worldSpaceVert);
+  geometry.vertices.forEach((v, idx) => {
+    const worldSpaceVert = meshVertexToWorldSpace(sphere, idx);
     
-    if(distance < 0){
-      verticesToSplitLeft.push(worldSpaceVert);
-      vertexIndicesToSplitLeft.push(idx);
-    }else{
-      verticesToSplitRight.push(worldSpaceVert);
-      vertexIndicesToSplitRight.push(idx);
+    // https://threejs.org/docs/?q=distancetopoin#Plane.distanceToPoint
+    const distance = slicingPlane.distanceToPoint(worldSpaceVert);
+    //console.log(distance);
+    
+    if(Math.abs(distance) <= 0.09){
+      console.log('adding vertex marker');
+      //addVertexMarker(worldSpaceVert);
+      
+      if(distance < 0){
+        verticesToSplitLeft.push(worldSpaceVert);
+        vertexIndicesToSplitLeft.push(idx);
+      }else{
+        verticesToSplitRight.push(worldSpaceVert);
+        vertexIndicesToSplitRight.push(idx);
+      }
     }
-  }
-});
+  });
 
-verticesToSplitLeft.forEach(v => addVertexMarker(v));
-verticesToSplitRight.forEach(v => addVertexMarker(v, 0xffff00));
+  verticesToSplitLeft.forEach(v => addVertexMarker(v));
+  verticesToSplitRight.forEach(v => addVertexMarker(v, 0xffff00));
 
-createNewFaceForSide(sphere.geometry, false, vertexIndicesToSplitLeft);
-createNewFaceForSide(sphere.geometry, false, vertexIndicesToSplitRight);
+  createNewFaceForSide(geometry, false, vertexIndicesToSplitLeft);
+  createNewFaceForSide(geometry, false, vertexIndicesToSplitRight);
+}
 
 function createNewFaceForSide(geometry, flipNormal, vertexIndicesForSide){
   // create a new central vertex for triangulation
@@ -195,6 +197,10 @@ function splitGeometry(geometry){
     targetGeo.faces.push(new THREE.Face3(aIdx, bIdx, cIdx));
   });
   
+  // important for material colors to take effect!
+  leftGeo.computeVertexNormals();
+  rightGeo.computeVertexNormals();
+  
   return {leftGeo, rightGeo};
 }
 
@@ -244,6 +250,15 @@ function animate(){
 
 animate();
 
+let selectedMesh = sphere;
+getModel('../models/f-18.glb').then(jetScene => {
+  selectedMesh = jetScene.children.filter(o => o.type === 'Mesh')[0];
+  selectedMesh.scale.set(0.5, 0.5, 0.5);
+  console.log(selectedMesh);
+  scene.add(selectedMesh);
+  selectedMesh.castShadow = true;
+});
+
 let alreadySplit = false;
 document.getElementById('splitMesh').addEventListener('click', () => {
   if(alreadySplit) return;
@@ -252,6 +267,10 @@ document.getElementById('splitMesh').addEventListener('click', () => {
   
   const meshToSplit = sphere;
   const meshGeometry = meshToSplit.geometry;
+  
+  // generate new faces per side based on split first
+  generateSplitFaces(meshGeometry);
+  
   const {leftGeo, rightGeo} = splitGeometry(meshGeometry);
   
   /*
@@ -261,16 +280,20 @@ document.getElementById('splitMesh').addEventListener('click', () => {
     }
   }*/
   
-  const leftMat = new THREE.MeshLambertMaterial({color: '#aaaaaa'});
-  const rightMat = new THREE.MeshStandardMaterial({color: '#111111'});
+  const leftMat = new THREE.MeshStandardMaterial({color: 0xaaaaaa, side: THREE.DoubleSide});
+  const rightMat = new THREE.MeshLambertMaterial({color: 0x111111, side: THREE.DoubleSide});
   
   const leftMesh = new THREE.Mesh(leftGeo, leftMat);
   leftMesh.position.set(-1.5, 4, 0);
-  leftMesh.material.wireframe = true;
+  //leftMesh.material.wireframe = true;
+  leftMesh.castShadow = true;
   
   const rightMesh = new THREE.Mesh(rightGeo, rightMat);
   rightMesh.position.set(1.5, 4, 0);
+  rightMesh.castShadow = true;
+  rightMesh.material.wireframe = true;
   
+  /*
   console.log(leftMesh);
   console.log(rightMesh);
   
@@ -279,6 +302,7 @@ document.getElementById('splitMesh').addEventListener('click', () => {
   
   console.log(rightMesh.geometry.vertices.length);
   console.log(rightMesh.geometry.faces.length);
+  */
   
   scene.add(leftMesh);
   scene.add(rightMesh);
