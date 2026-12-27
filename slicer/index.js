@@ -61,6 +61,7 @@ const plane = new THREE.Mesh(planeGeometry, planeMaterial);
 plane.rotateX(-Math.PI / 2);
 plane.receiveShadow = true;
 plane.castShadow = true;
+plane.name = 'ground';
 scene.add(plane);
 
 const sphereGeometry = new THREE.SphereGeometry(0.9, 32, 16);
@@ -127,7 +128,7 @@ function generateSplitFaces(geometry){
   verticesToSplitLeft.forEach(v => addVertexMarker(v));
   verticesToSplitRight.forEach(v => addVertexMarker(v, 0xffff00));
 
-  createNewFaceForSide(geometry, false, vertexIndicesToSplitLeft);
+  createNewFaceForSide(geometry, true, vertexIndicesToSplitLeft); // TODO: how do we know if we need to flip normals?
   createNewFaceForSide(geometry, false, vertexIndicesToSplitRight);
 }
 
@@ -151,7 +152,9 @@ function createNewFaceForSide(geometry, flipNormal, vertexIndicesForSide){
     // add new triangle face
     const currVertIdx = vertexIndicesForSide[i];
     const nextVertIdx = vertexIndicesForSide[(i + 1) % vertexIndicesForSide.length]; // wraparound
-    const newFace = flipNormal ? new THREE.Face3(centralVertexIdx, nextVertIdx, currVertIdx) : new THREE.Face3(centralVertexIdx, currVertIdx, nextVertIdx);
+    const newFace = flipNormal ? 
+      new THREE.Face3(centralVertexIdx, nextVertIdx, currVertIdx) : 
+      new THREE.Face3(centralVertexIdx, currVertIdx, nextVertIdx);
     geometry.faces.push(newFace);
   }
   
@@ -258,25 +261,25 @@ function animate(){
 
 animate();
 
-let selectedMesh = sphere;
+let selectedMesh = null;
 getModel('../models/f-18.glb').then(jetScene => {
   selectedMesh = jetScene.children.filter(o => o.type === 'Mesh')[0];
   selectedMesh.scale.set(0.5, 0.5, 0.5);
-  console.log(selectedMesh);
   scene.add(selectedMesh);
   selectedMesh.castShadow = true;
   selectedMesh.material.wireframe = true;
 });
 
 document.getElementById('splitMesh').addEventListener('click', () => {
-  for(let child of scene.children){
+  const sceneChildren = Array.from(scene.children);
+  for(let child of sceneChildren){
     if(['leftMesh', 'rightMesh', 'vertexMarker'].includes(child.name)){
       scene.remove(child);
     }
   }
   
-  const meshToSplit = selectedMesh; //sphere;
-  let meshGeometry = meshToSplit.geometry;
+  const meshToSplit = selectedMesh;
+  let meshGeometry = meshToSplit.geometry.clone();
   
   // note that this is using the legacy THREE.Geometry from three.js r120. with newer versions, we'd have to use
   // the attributes and indices properties of BufferGeometry (no vertices or faces attributes).
