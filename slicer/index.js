@@ -71,7 +71,7 @@ sphere.position.x = 0;
 sphere.position.y = 4;
 sphere.position.z = 0;
 sphere.material.wireframe = true;
-scene.add(sphere);
+//scene.add(sphere);
 
 controls.target.copy(sphere.position);
 
@@ -81,9 +81,9 @@ console.log(slicingPlane);
 const sliceHelper = new THREE.PlaneHelper(slicingPlane, 25, 0xff0000);
 scene.add(sliceHelper);
 
-function meshVertexToWorldSpace(mesh, vertexIndex){
+function meshVertexToWorldSpace(mesh, vertices, vertexIndex){
   mesh.updateMatrixWorld(true);
-  const vertex = mesh.geometry.vertices[vertexIndex].clone();
+  const vertex = vertices[vertexIndex].clone();
   return mesh.localToWorld(vertex);
 }
 
@@ -95,22 +95,23 @@ function addVertexMarker(vertex, color = 0x00ffff){
   scene.add(cube);
 }
 
-// find vertices of the sphere closest to the slicing plane
+// find vertices of the given geometry closest to the slicing plane
 function generateSplitFaces(geometry){
   const verticesToSplitLeft = [];
   const vertexIndicesToSplitLeft = [];
   const verticesToSplitRight = [];
   const vertexIndicesToSplitRight = [];
   
-  geometry.vertices.forEach((v, idx) => {
-    const worldSpaceVert = meshVertexToWorldSpace(sphere, idx);
+  const vertices = geometry.vertices;
+  
+  vertices.forEach((v, idx) => {
+    const worldSpaceVert = meshVertexToWorldSpace(selectedMesh, vertices, idx);
     
     // https://threejs.org/docs/?q=distancetopoin#Plane.distanceToPoint
     const distance = slicingPlane.distanceToPoint(worldSpaceVert);
     //console.log(distance);
     
     if(Math.abs(distance) <= 0.09){
-      console.log('adding vertex marker');
       //addVertexMarker(worldSpaceVert);
       
       if(distance < 0){
@@ -226,6 +227,14 @@ function getModel(modelFilePath){
 
 function update(){
   // move stuff around, etc.
+  
+  /*
+  scene.children.forEach(c => {
+    if(c.type === 'Mesh'){
+      c.rotateY(Math.PI / (Math.random() * 8000));
+    }
+  });
+  */
 }
 
 function keydown(evt){
@@ -257,6 +266,7 @@ getModel('../models/f-18.glb').then(jetScene => {
   console.log(selectedMesh);
   scene.add(selectedMesh);
   selectedMesh.castShadow = true;
+  selectedMesh.material.wireframe = true;
 });
 
 let alreadySplit = false;
@@ -265,8 +275,12 @@ document.getElementById('splitMesh').addEventListener('click', () => {
   
   alreadySplit = true;
   
-  const meshToSplit = sphere;
-  const meshGeometry = meshToSplit.geometry;
+  const meshToSplit = selectedMesh; //sphere;
+  let meshGeometry = meshToSplit.geometry;
+  
+  if(meshGeometry.type === 'BufferGeometry'){
+    meshGeometry = new THREE.Geometry().fromBufferGeometry(meshGeometry);
+  }
   
   // generate new faces per side based on split first
   generateSplitFaces(meshGeometry);
