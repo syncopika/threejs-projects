@@ -95,6 +95,10 @@ let audioFileUrl;
 let bassDrumMesh = null;
 let snareDrumMesh = null;
 
+// for rhythm game
+const audioDelay = 2;
+const noteVelocity = 1; // units per sec
+
 const midi = await Midi.fromUrl('../models/080415pianobgm3popver.mid');
 console.log(midi);
 
@@ -118,9 +122,6 @@ const bassDrum = getNoteDurations(bassDrumNotes);
 //console.log(bassDrum);
 
 const snareDrum = getNoteDurations(snareDrumNotes);
-
-const zOffsetBassDrum = 2.5;
-const zOffsetSnareDrum = 2.5;
 
 let bassDrumNotes3d = [];
 let snareDrumNotes3d = [];
@@ -175,15 +176,7 @@ function getModel(modelFilePath){
 // generate the notes that users should try to "hit" on time
 // instrumentNotes should come from getNoteDurations()
 // offsetZ should be how far the notes should be from the target area (the area where note hits get registered)
-function generateNotes3d(instrumentNotes, startPosX, color = '#aaaaaa', offsetZ = 0){
-  const convertStartTimeToPosition = (ticks) => {
-    // TODO: not sure what to actually do here yet lol. just playing with numbers for now
-    // I think we want to decide how much distance 1 tick (from the MIDI data) should represent?
-    // pretty sure all notes should be going at the same speed so translating them all by the same value in
-    // the update loop should be fine maybe?
-    return ticks / 128 / 2; // this value seems to work well enough but not fully sure why yet
-  }
-  
+function generateNotes3d(instrumentNotes, startPosX, color = '#aaaaaa'){
   return instrumentNotes.map(note => {
     // create a 3d sphere for the note
     const sphereGeometry = new THREE.SphereGeometry(0.18, 32, 16);
@@ -193,7 +186,6 @@ function generateNotes3d(instrumentNotes, startPosX, color = '#aaaaaa', offsetZ 
     sphere.castShadow = true;
     sphere.position.x = startPosX;
     sphere.position.y = 0.025;
-    sphere.position.z = offsetZ - convertStartTimeToPosition(note.ticks);
     
     // make sphere initially invisible
     sphere.visible = false;
@@ -211,7 +203,7 @@ function generateNotes3d(instrumentNotes, startPosX, color = '#aaaaaa', offsetZ 
 }
 
 // for rhythm game idea
-function toggle3dNoteVisibility(note3d, zThreshold = 1){
+function toggle3dNoteVisibility(note3d, zThreshold = 0.5){
   if(!note3d.visible && note3d.position.z >= zThreshold){
     note3d.visible = true;
   }
@@ -223,11 +215,6 @@ function markOrRemoveOldestNote(notes){
   if(notes.length > 0){
     const targetAreaMidpoint = plane2.position.z;
     const oldestNoteZPos = notes[0].mesh.position.z;
-    
-    /*
-    if(oldestNoteZPos >= targetAreaMidpoint){
-      notes[0].mesh.material.color = new THREE.Color('#111111');
-    }*/
     
     if(oldestNoteZPos > targetAreaMidpoint + 0.5){
       notes[0].mesh.visible = false;
@@ -244,44 +231,50 @@ function removeNotes(notes){
 // for rhythm game idea
 function evaluateNoteHitAccuracy(note){
   // based on when a user registers a note hit based on keypress,
-  // we want to see if that keypress coincided with the note being in the right
-  // z position
+  // we want to see if that keypress time coincided with the note's start time
+  const noteMesh = note.mesh;
   
-  // we consider the target area plane's center to be where a perfect note hit should be
-  const targetAreaMidpoint = plane2.position.z;
-  
-  const delta = targetAreaMidpoint - note.position.z;
-  
-  // if delta is too positive, it's past the midpoint and shouldn't be considered at all for evaluation
-  //if(delta > 0.05) return;
+  // use time and not z distance for judging accuracy
+  const timeDelta = midi.header.ticksToSeconds(note.ticks) + startTime - audioCtx.currentTime;
   
   // let's change the color of the note to a color representing how accurate the hit was
-  if(delta >= 0 && delta <= 0.2){
-    note.material.color = new THREE.Color('#8cf019'); // neon green
-  }else if(delta > 0.2 && delta <= 0.3){
-    note.material.color = new THREE.Color('#e6f019'); // yellow 
-  }else if(delta > 0.3){
-    // the note hit was way too early
-    note.material.color = new THREE.Color('#ff3919'); // red
+  const absDelta = Math.abs(timeDelta); // absolute value to give some extra wiggle room if a little early or a little late
+  if(absDelta <= 0.05){
+    noteMesh.material.color = new THREE.Color('#8cf019'); // neon green
+  }else if(absDelta <= 0.10){
+    noteMesh.material.color = new THREE.Color('#e6f019'); // yellow
+  }else{
+    // the note hit was way too early or late
+    noteMesh.material.color = new THREE.Color('#ff3919'); // red
   }
 }
 
+// for rhythm game idea
+function calculateCurrentZPositionForNote(note){
+  const currTime = audioCtx.currentTime; // in seconds
+  const noteStartTime = startTime + midi.header.ticksToSeconds(note.ticks); // in seconds
+  // get Z position of note based on time and its 'destination' (e.g. the Z position of the area where a keypress should evaluate the note)
+  const timeDelta = noteStartTime - currTime;
+  const newZPos = plane2.position.z - (timeDelta * noteVelocity);
+  return newZPos;
+}
+
 // given some value of ticks for a note,
-// get the duration of the note in milliseconds
+// get the timespan in milliseconds
 // ticks == length of a note
 // ppq == length for a single quarter note (e.g. 1 beat)
 // bpm == beats per minute
-function calculateDurationForTicks(ppq, bpm, ticks){
+function calculateTimeForTicks(ppq, bpm, ticks){
   const msPerMin = 60000;
   const durationPerBeat = msPerMin / bpm;
   return ticks / ppq * durationPerBeat;
 }
 
-// precalculate how long each note of an instrument needs to be in milliseconds
+// precalculate how long + start/end times of each note of an instrument is in milliseconds
 function getNoteDurations(notes){
   return notes.map(n => {
-    const start = calculateDurationForTicks(ppq, bpm, n.ticks);
-    const duration = calculateDurationForTicks(ppq, bpm, n.durationTicks);
+    const start = calculateTimeForTicks(ppq, bpm, n.ticks);
+    const duration = calculateTimeForTicks(ppq, bpm, n.durationTicks);
     return {
       // we care about the midi note (so we know which drum to affect), 
       // duration in ms, 
@@ -291,7 +284,7 @@ function getNoteDurations(notes){
       start,
       duration,
       end: start + duration,
-      // and also when it should start in terms of ticks/ppq - useful for the rhythm game idea and better than using start (which is in milliseconds/float)
+      // and also when it should start in terms of ticks/ppq
       ticks: n.ticks,
     };
   });
@@ -331,13 +324,15 @@ function update(){
     for(let note of bassDrumNotes3d){
       // make visible if in range
       toggle3dNoteVisibility(note.mesh);
-      note.mesh.translateZ(0.015); // TODO: this value seems to work well enough but not sure why yet. definitely need to dynamically derive it, probably based on bpm?
+      const newZPos = calculateCurrentZPositionForNote(note);
+      note.mesh.position.z = newZPos;
       markOrRemoveOldestNote(bassDrumNotes3d);
     }
     
     for(let note of snareDrumNotes3d){
       toggle3dNoteVisibility(note.mesh);
-      note.mesh.translateZ(0.015); // TODO: this value seems to work well enough but not sure why yet. definitely need to dynamically derive it, probably based on bpm?
+      const newZPos = calculateCurrentZPositionForNote(note);
+      note.mesh.position.z = newZPos;
       markOrRemoveOldestNote(snareDrumNotes3d);
     }
     
@@ -417,7 +412,7 @@ function keydown(evt){
     if(bassDrumNotes3d.length > 0){
       const latestBassDrumNote = bassDrumNotes3d.find(n => n.hit === false); // note that the hit property
       if(latestBassDrumNote){
-        evaluateNoteHitAccuracy(latestBassDrumNote.mesh);
+        evaluateNoteHitAccuracy(latestBassDrumNote);
         latestBassDrumNote.hit = true;
       }
     }
@@ -427,7 +422,7 @@ function keydown(evt){
     if(snareDrumNotes3d.length > 0){
       const latestSnareDrumNote = snareDrumNotes3d.find(n => n.hit === false);
       if(latestSnareDrumNote){
-        evaluateNoteHitAccuracy(latestSnareDrumNote.mesh);
+        evaluateNoteHitAccuracy(latestSnareDrumNote);
         latestSnareDrumNote.hit = true;
       }
     }
@@ -473,12 +468,12 @@ document.getElementById('start').addEventListener('click', async () => {
     
     // for rhythm game idea
     if(document.getElementById('toggleRhythmGameIdea').checked){
-      bassDrumNotes3d = generateNotes3d(bassDrum, -5, '#cccccc', zOffsetBassDrum);
-      snareDrumNotes3d = generateNotes3d(snareDrum, 5, '#cccccc', zOffsetSnareDrum);
+      bassDrumNotes3d = generateNotes3d(bassDrum, -5, '#cccccc');
+      snareDrumNotes3d = generateNotes3d(snareDrum, 5, '#cccccc');
       
-      startTime = audioCtx.currentTime + 2; // add 2 sec delay to give user time to prepare for the rhythm game! :D
+      startTime = audioCtx.currentTime + audioDelay; // add delay to give user time to prepare for the rhythm game! :D
     }else{
-      startTime = audioCtx.currentTime + 0.05; // schedule playback slightly in the future to maximize sync with animation
+      startTime = audioCtx.currentTime + 0.05; // schedule playback slightly in the future to maximize sync with animation for drum models
     }
     
     bassDrum.forEach(n => debugNotes.push(scheduleDebugNote(startTime, n.start, 120))); // low thump for kick
